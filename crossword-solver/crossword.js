@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const form=$('crosswordForm');
 if(form){
   const results=$('results'),count=$('resultCount'),message=$('resultMessage'),showMore=$('showMoreButton'),copy=$('copyButton');
-  let wordsByLength=new Map(),ready=false,items=[],visible=100;
+  let wordsByLength=new Map(),ready=false,pending=false,items=[],visible=100;
   const clean=v=>(v||'').toLowerCase().replace(/[_.]/g,'?').replace(/[^a-z?]/g,'').slice(0,15);
   function render(){
     results.textContent='';
@@ -23,9 +23,19 @@ if(form){
     for(const [key,value] of Object.entries(values)){if(value&&!(key==='sort'&&value==='alpha'))url.searchParams.set(key,value);}
     return url.toString();
   }
+  const resetFilters=()=>{['crosswordStarts','crosswordEnds','crosswordRequired','crosswordExcluded'].forEach(id=>$(id).value='');$('crosswordSort').value='alpha';};
+  $('crosswordPattern').addEventListener('input',()=>{const pattern=clean($('crosswordPattern').value);if(pattern.length>=2)$('crosswordLength').value=String(pattern.length);});
+  document.addEventListener('click',e=>{
+    const button=e.target.closest?.('[data-crossword-pattern]');
+    if(!button)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    resetFilters();$('crosswordLength').value=button.dataset.crosswordLength;$('crosswordPattern').value=button.dataset.crosswordPattern;
+    form.requestSubmit();
+    if(typeof window.gtag==='function')window.gtag('event','crossword_example',{pattern_length:Number(button.dataset.crosswordLength)});
+  },true);
   form.addEventListener('submit',e=>{
     e.preventDefault();e.stopImmediatePropagation();
-    if(!ready){message.textContent='The dictionary is still loading.';return;}
+    if(!ready){pending=true;message.textContent='The dictionary is still loading. Your search will run automatically.';return;}pending=false;
     const length=Number($('crosswordLength').value)||0;let pattern=clean($('crosswordPattern').value);
     if(!pattern&&length)pattern='?'.repeat(length);
     if(pattern&&length&&pattern.length!==length){items=[];message.textContent='Pattern length must match the answer length.';render();return;}
@@ -34,9 +44,9 @@ if(form){
     const parts=[];if(length)parts.push(`${length} letters`);if(pattern&&/[a-z]/.test(pattern))parts.push(`pattern ${pattern.toUpperCase()}`);if(starts)parts.push(`starting ${starts.toUpperCase()}`);if(ends)parts.push(`ending ${ends.toUpperCase()}`);if(required)parts.push(`including ${required.toUpperCase()}`);
     message.textContent=items.length?`Possible crossword answers matching ${parts.length?parts.join(', '):'your filters'}.`:'No matches found. Recheck the crossings or remove a filter.';render();
   },true);
-  $('crosswordClear')?.addEventListener('click',()=>{['crosswordPattern','crosswordStarts','crosswordEnds','crosswordRequired','crosswordExcluded'].forEach(id=>$(id).value='');$('crosswordLength').value='7';$('crosswordSort').value='alpha';history.replaceState(null,'',location.pathname);items=[];visible=100;message.textContent='Filters cleared. Enter the answer pattern and search.';render();$('crosswordPattern').focus();});
+  $('crosswordClear')?.addEventListener('click',()=>{pending=false;['crosswordPattern','crosswordStarts','crosswordEnds','crosswordRequired','crosswordExcluded'].forEach(id=>$(id).value='');$('crosswordLength').value='7';$('crosswordSort').value='alpha';history.replaceState(null,'',location.pathname);items=[];visible=100;message.textContent='Filters cleared. Enter the answer pattern and search.';render();$('crosswordPattern').focus();});
   $('crosswordShare')?.addEventListener('click',async()=>{const url=currentUrl();try{await navigator.clipboard.writeText(url);$('crosswordShare').textContent='Link copied';setTimeout(()=>$('crosswordShare').textContent='Copy search link',1200)}catch{history.replaceState(null,'',url);message.textContent='Clipboard unavailable. The generated search URL is now in the browser address bar.'}});
   showMore.addEventListener('click',e=>{e.stopImmediatePropagation();visible+=100;render();},true);
   copy.addEventListener('click',async e=>{e.stopImmediatePropagation();try{await navigator.clipboard.writeText(items.map(x=>x.word).join('\n'));copy.textContent='Copied';setTimeout(()=>copy.textContent='Copy all',1200)}catch{message.textContent='Copy failed. Select the words manually.'}},true);
-  try{const d=await loadDictionary('../words.txt');wordsByLength=d.wordsByLength;ready=true;message.textContent=`${d.total.toLocaleString()} words ready. Enter the answer pattern and search.`;if(location.search)form.requestSubmit();}catch(err){message.textContent='Dictionary unavailable. Please refresh the page.';console.error(err)}
+  try{const d=await loadDictionary('../words.txt');wordsByLength=d.wordsByLength;ready=true;message.textContent=`${d.total.toLocaleString()} words ready. Enter the answer pattern and search.`;if(pending||location.search)form.requestSubmit();}catch(err){message.textContent='Dictionary unavailable. Please refresh the page.';console.error(err)}
 }

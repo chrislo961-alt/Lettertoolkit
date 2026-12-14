@@ -250,6 +250,35 @@ jobs:
           await browser.close();
           NODE
 
+      - name: Test real word searches and example resets in Chrome
+        run: |
+          node --input-type=module <<'NODE'
+          import {chromium} from 'playwright-core';
+          const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-gpu']});
+          const page=await browser.newPage({viewport:{width:390,height:844}});
+          const errors=[];page.on('pageerror',e=>errors.push(e.message));
+          await page.goto('http://127.0.0.1:8788/word-unscrambler/',{waitUntil:'domcontentloaded'});
+          await page.waitForFunction(()=>document.querySelector('#resultMessage').textContent.includes('words ready'));
+          await page.locator('#unscrambleStarts').fill('ZZZ');
+          await page.locator('[data-unscramble-example="LISTEN"]').click();
+          await page.waitForFunction(()=>Array.from(document.querySelectorAll('#results strong')).some(el=>el.textContent.toLowerCase()==='silent'));
+          if(await page.locator('#unscrambleStarts').inputValue()!=='')throw Error('Unscrambler example did not reset filters');
+          await page.goto('http://127.0.0.1:8788/crossword-solver/',{waitUntil:'domcontentloaded'});
+          await page.waitForFunction(()=>document.querySelector('#resultMessage').textContent.includes('words ready'));
+          await page.locator('#crosswordStarts').fill('ZZZ');
+          await page.locator('[data-crossword-pattern="A??LE"]').first().click();
+          await page.waitForFunction(()=>Array.from(document.querySelectorAll('#results strong')).some(el=>el.textContent.toLowerCase()==='apple'));
+          if(await page.locator('#crosswordStarts').inputValue()!=='')throw Error('Crossword example did not reset filters');
+          await page.locator('#crosswordPattern').fill('?A?ER');
+          if(await page.locator('#crosswordLength').inputValue()!=='5')throw Error('Crossword length did not follow pattern');
+          await page.locator('#crosswordForm button[type=submit]').click();
+          await page.waitForFunction(()=>Array.from(document.querySelectorAll('#results strong')).some(el=>el.textContent.toLowerCase()==='water'));
+          await page.locator('#crosswordClear').click();
+          if(await page.locator('#resultCount').textContent()!=='0')throw Error('Crossword clear did not reset results');
+          if(errors.length)throw Error(errors.join(' | '));
+          await browser.close();
+          NODE
+
       - name: Stop preview
         if: always()
         run: kill "$(cat /tmp/wrangler.pid 2>/dev/null)" 2>/dev/null || true

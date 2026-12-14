@@ -209,7 +209,7 @@ export async function onRequest(context) {
     rewriter = rewriter
       .on('head', {
         element(element) {
-          element.append('<link rel="stylesheet" href="/growth-word-tools.css?v=1"><script src="/growth-word-tools.js?v=1" defer></script>', { html: true });
+          element.append('<link rel="stylesheet" href="/growth-word-tools.css?v=1"><script src="/growth-word-tools.js?v=2" defer></script>', { html: true });
         },
       })
       .on('title', {

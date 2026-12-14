@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.querySelectorAll('[data-unscramble-example]').forEach(button=>{
     button.addEventListener('click',()=>{
       const example=button.getAttribute('data-unscramble-example')||'';
+      document.getElementById('unscramblerClear')?.click();
       input.value=example;
       input.focus();
       track('unscrambler_example',{example_length:example.length});
@@ -23,7 +24,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(!count||!pulse)return;
   let lastReported='';
   const refresh=()=>{
-    const n=Number.parseInt(count.textContent||'0',10)||0;
+    const n=Number.parseInt((count.textContent||'0').replace(/[^0-9]/g,''),10)||0;
     const letters=(input.value||'').trim().toUpperCase();
     if(!letters){pulse.textContent='Try an example above or enter your own rack.';return;}
     pulse.innerHTML=n>0?`<strong>${n}</strong> candidates found for <strong>${letters.replace(/[<>&]/g,'')}</strong>. Narrow with length or letter filters if needed.`:(message?.textContent||'No matches yet.');
