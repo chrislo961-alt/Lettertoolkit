@@ -272,6 +272,12 @@ jobs:
           await page.locator('#crosswordPattern').fill('?A?ER');
           if(await page.locator('#crosswordLength').inputValue()!=='5')throw Error('Crossword length did not follow pattern');
           await page.locator('#crosswordForm button[type=submit]').click();
+          await page.waitForFunction(()=>document.querySelector('#resultMessage').textContent.includes('?A?ER'));
+          const total=Number((await page.locator('#resultCount').textContent()).replace(/[^0-9]/g,''));
+          if(total<=100)throw Error('Expected more than one page of crossword matches');
+          if(await page.locator('#results li').count()!==100)throw Error('Unexpected initial result page size');
+          await page.locator('#showMoreButton').click();
+          if(await page.locator('#results li').count()!==total)throw Error('Show more did not reveal the remaining crossword results');
           await page.waitForFunction(()=>Array.from(document.querySelectorAll('#results strong')).some(el=>el.textContent.toLowerCase()==='water'));
           await page.locator('#crosswordClear').click();
           if(await page.locator('#resultCount').textContent()!=='0')throw Error('Crossword clear did not reset results');
