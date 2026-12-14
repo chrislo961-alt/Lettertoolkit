@@ -4,7 +4,7 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 const site = 'https://lettertoolkit.com';
-// Protect the current text-tool focus. Programmatic word lists intentionally remain noindex.
+// Protect the curated text and word tools. Programmatic word lists intentionally remain noindex.
 const promotedRoutes = [
   '/',
   '/tools/',
@@ -12,7 +12,11 @@ const promotedRoutes = [
   '/text-analyzer/',
   '/character-counter/',
   '/text-cleaner/',
-  '/word-frequency-counter/'
+  '/word-frequency-counter/',
+  '/word-unscrambler/',
+  '/crossword-solver/',
+  '/word-finder/',
+  '/anagram-solver/'
 ];
 const failures = [];
 const sitemapUrls = new Set();
@@ -45,6 +49,11 @@ for (const route of promotedRoutes) {
     || html.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["']/i) || [])[1];
   if (canonical !== site + route) failures.push(route + ': expected self-canonical ' + site + route + ', found ' + (canonical || 'none'));
   if (!sitemapUrls.has(site + route)) failures.push(route + ': promoted page is missing from the active sitemap tree');
+}
+
+const home = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+for (const route of ['/word-unscrambler/', '/crossword-solver/', '/word-finder/', '/anagram-solver/']) {
+  if (!home.includes('href="' + route + '"')) failures.push(route + ': missing direct homepage link');
 }
 
 if (failures.length) {

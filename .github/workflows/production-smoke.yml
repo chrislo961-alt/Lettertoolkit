@@ -42,6 +42,7 @@ jobs:
             home=$(curl -fsS --max-time 30 "$base/" || true)
             tools=$(curl -fsS --max-time 30 "$base/tools/" || true)
             if ! printf '%s' "$home" | grep -Fq 'id="text-formatting"' \
+              || ! printf '%s' "$home" | grep -Fq 'id="word-tools"' \
               || ! printf '%s' "$home" | grep -Fq '/site-config.js?v=20261017' \
               || ! printf '%s' "$tools" | grep -Fq 'href="/word-generator-from-words/"'; then
               echo "Attempt $attempt: waiting for current discovery links"
@@ -123,6 +124,22 @@ jobs:
           assert_canonical '/text-analyzer/' "$base/text-analyzer/"
           assert_canonical '/text-cleaner/' "$base/text-cleaner/"
           assert_canonical '/word-unscrambler/' "$base/word-unscrambler/"
+          assert_canonical '/crossword-solver/' "$base/crossword-solver/"
+          for route in word-unscrambler crossword-solver word-finder anagram-solver; do
+            curl -fsS -D /tmp/word-tool-headers -o /tmp/word-tool-body --max-time 30 "$base/$route/"
+            if grep -qi '^x-robots-tag:.*noindex' /tmp/word-tool-headers; then
+              echo "Unexpected noindex HTTP header on /$route/" >&2
+              exit 1
+            fi
+            if grep -Eqi '<meta[^>]*name=["\x27](robots|googlebot)["\x27][^>]*content=["\x27][^"\x27]*noindex|<meta[^>]*content=["\x27][^"\x27]*noindex[^"\x27]*["\x27][^>]*name=["\x27](robots|googlebot)' /tmp/word-tool-body; then
+              echo "Unexpected noindex meta tag on /$route/" >&2
+              exit 1
+            fi
+          done
+          assert_200 '/'
+          for route in word-unscrambler crossword-solver word-finder anagram-solver; do
+            grep -Fq "href=\"/$route/\"" /tmp/body || { echo "Missing homepage link: $route" >&2; exit 1; }
+          done
           assert_canonical '/anagram-solver/' "$base/anagram-solver/"
           assert_canonical '/word-finder/' "$base/word-finder/"
           assert_canonical '/wordle-helper/' "$base/wordle-helper/"
